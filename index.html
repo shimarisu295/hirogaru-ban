@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>広がる盤</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#f3ecdf">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="広がる盤">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kurenaido&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#f3ecdf; --paper:#fbf7ef; --ink:#2d2a26; --sub:#7a7166;
+    --tile:#e2cfa8; --tile-edge:#b99a66; --void:transparent;
+    --p1:#2f4b7c; --p2:#c4472f; --ghost:#6c8f5a; --line:#d8ccb8;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{touch-action:manipulation;overscroll-behavior:none}
+  body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);
+    font-family:"Zen Kurenaido",sans-serif;display:flex;justify-content:center;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    -webkit-user-select:none;user-select:none}
+  .wrap{width:100%;max-width:980px;padding:20px 16px 40px}
+  header{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px}
+  h1{margin:0;font-size:2.2rem;letter-spacing:.08em}
+  h1 small{font-size:.95rem;color:var(--sub);margin-left:10px;letter-spacing:0}
+  .btn{font-family:inherit;font-size:1rem;padding:8px 16px;border:1.5px solid var(--ink);
+    background:var(--paper);color:var(--ink);border-radius:999px;cursor:pointer}
+  .btn:hover{background:var(--ink);color:var(--paper)}
+  .main{display:grid;grid-template-columns:1fr 280px;gap:20px;margin-top:16px}
+  @media (max-width:760px){
+    .main{grid-template-columns:1fr}
+    .wrap{padding:12px 10px 30px}
+    h1{font-size:1.8rem}
+    .stage{min-height:0 !important;padding:12px !important}
+    .score{min-width:0 !important;flex:1}
+  }
+  .stage{background:var(--paper);border:1.5px solid var(--line);border-radius:18px;
+    padding:18px;display:flex;flex-direction:column;align-items:center;gap:14px;min-height:520px}
+  .scores{display:flex;gap:14px;width:100%;justify-content:center}
+  .score{display:flex;align-items:center;gap:10px;padding:8px 16px;border-radius:14px;
+    border:1.5px solid var(--line);min-width:150px;transition:.2s}
+  .score.active{border-color:var(--ink);box-shadow:0 3px 0 var(--ink)}
+  .score .dot{width:22px;height:22px;border-radius:50%}
+  .score .num{font-size:1.8rem;margin-left:auto}
+  .msg{font-size:1.15rem;min-height:1.6em;text-align:center}
+  .phase{font-size:.95rem;color:var(--sub)}
+  .boardbox{flex:1;display:flex;align-items:center;justify-content:center;width:100%;overflow:auto}
+  .board{margin:auto}
+  .board{display:grid;gap:4px}
+  .cell{border-radius:8px;position:relative;display:flex;align-items:center;justify-content:center}
+  .cell.tile{background:var(--tile);box-shadow:inset 0 -3px 0 var(--tile-edge)}
+  .cell.tile.can{cursor:pointer}
+  @media (hover:hover){.cell.tile.can:hover{background:#ead9b6}.cell.ghost:hover{background:rgba(108,143,90,.3)}}
+  .cell.ghost{border:2px dashed var(--ghost);cursor:pointer;background:rgba(108,143,90,.08)}
+  .cell.newtile{animation:pop .35s ease}
+  .stone{width:76%;height:76%;border-radius:50%;box-shadow:inset 0 -4px 0 rgba(0,0,0,.25),0 2px 3px rgba(0,0,0,.15)}
+  .stone.p1{background:var(--p1)} .stone.p2{background:var(--p2)}
+  .stone.placed{animation:drop .3s ease}
+  .stone.flipped{animation:flip .45s ease}
+  .stone.preview{opacity:.35}
+  .stone.fixed{position:relative}
+  .stone.fixed::after{content:"";position:absolute;inset:28%;border-radius:3px;border:2.5px solid rgba(255,255,255,.9);transform:rotate(45deg)}
+  .cell.deadend::before{content:"";position:absolute;width:26%;height:26%;border:2px solid var(--tile-edge);transform:rotate(45deg);border-radius:2px}
+  .cell.deadend:has(.stone)::before{display:none}
+  .cell.willflip::after{content:"";position:absolute;inset:6px;border:2.5px dashed var(--ink);border-radius:50%}
+  .cell.last{outline:2.5px solid #e0a020;outline-offset:-2px}
+  @keyframes drop{from{transform:scale(1.5);opacity:0}to{transform:scale(1);opacity:1}}
+  @keyframes flip{0%{transform:scaleX(1)}50%{transform:scaleX(0)}100%{transform:scaleX(1)}}
+  @keyframes pop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
+  aside{display:flex;flex-direction:column;gap:14px}
+  .card{background:var(--paper);border:1.5px solid var(--line);border-radius:18px;padding:14px 16px}
+  .card h2{margin:0 0 8px;font-size:1.2rem}
+  .card ol{margin:0;padding-left:1.2em;line-height:1.65}
+  .meter{height:10px;background:#eadfcc;border-radius:99px;overflow:hidden;margin-top:6px}
+  .meter i{display:block;height:100%;background:var(--ghost);transition:width .3s}
+  .log{max-height:200px;overflow:auto;font-size:.95rem;line-height:1.55;color:var(--sub)}
+  .log div b{color:var(--ink);font-weight:normal}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  select{font-family:inherit;font-size:1rem;padding:5px 8px;border-radius:8px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink)}
+  .overlay{position:fixed;inset:0;background:rgba(45,42,38,.45);display:none;align-items:center;justify-content:center}
+  .overlay.show{display:flex}
+  .result{background:var(--paper);border-radius:20px;padding:28px 36px;text-align:center;border:2px solid var(--ink)}
+  .result h2{font-size:2.2rem;margin:0 0 8px}
+  .result p{font-size:1.2rem;margin:0 0 18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>広がる盤<small>置いて、挟んで、盤を広げる</small></h1>
+    <div class="row">
+      <select id="first">
+        <option value="1">あなたが先手</option>
+        <option value="2">CPUが先手</option>
+      </select>
+      <select id="level">
+        <option value="1">CPU：やさしい</option>
+        <option value="2" selected>CPU：ふつう</option>
+        <option value="3">CPU：つよい</option>
+      </select>
+      <button class="btn" id="restart">新しく始める</button>
+    </div>
+  </header>
+
+  <div class="main">
+    <section class="stage">
+      <div class="scores">
+        <div class="score" id="s1"><span class="dot" style="background:var(--p1)"></span>あなた<span class="num" id="n1">0</span></div>
+        <div class="score" id="s2"><span class="dot" style="background:var(--p2)"></span>CPU<span class="num" id="n2">0</span></div>
+      </div>
+      <div class="msg" id="msg"></div>
+      <div class="phase" id="phase"></div>
+      <div class="boardbox"><div class="board" id="board"></div></div>
+    </section>
+
+    <aside>
+      <div class="card">
+        <h2>ルール</h2>
+        <ol>
+          <li>空いているマスに石を1つ置く。</li>
+          <li>置いた石と自分の石で相手の石を縦・横・斜めにまっすぐ挟むと、自分の色に変わる。<b>マスがない所で線は途切れる。</b></li>
+          <li>置いたあと、盤の縁に新しいマスを1つ足す（点線の場所から選ぶ）。</li>
+          <li><b>行き止まりのマス</b>（隣のマスが1つだけ・◇印）に置いた石は<b>固定石</b>になり、二度と返らない。固定石を挟んだ線は返せないが、自分の固定石では普通に挟める。</li>
+          <li>盤が<span id="capTxt"></span>マスになると広がらなくなる。全マスが埋まったら終了、石の多い方の勝ち。</li>
+        </ol>
+      </div>
+      <div class="card">
+        <h2>盤の大きさ</h2>
+        <div id="sizeTxt"></div>
+        <div class="meter"><i id="meter"></i></div>
+      </div>
+      <div class="card">
+        <h2>記録</h2>
+        <div class="log" id="log"></div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="result">
+    <h2 id="resTitle"></h2>
+    <p id="resText"></p>
+    <button class="btn" id="again">もう一度</button>
+  </div>
+</div>
+
+<script>
+const DIRS=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+const ORTHO=[[1,0],[-1,0],[0,1],[0,-1]];
+const MAXCELLS=30;
+const $=id=>document.getElementById(id);
+const key=(x,y)=>x+','+y;
+const parse=k=>k.split(',').map(Number);
+
+let board, turn, phase, busy, lastMarks, animFlip, animPlace, animNew, hoverKey, moveNo, firstPlayer, level;
+
+/* ---------- 盤面ロジック ---------- */
+function clone(b){return new Map(b)}
+function flipsFor(b,k,p){
+  const [x,y]=parse(k), o=3-p, res=[];
+  for(const [dx,dy] of DIRS){
+    let cx=x+dx, cy=y+dy; const line=[];
+    while(b.get(key(cx,cy))===o){line.push(key(cx,cy));cx+=dx;cy+=dy;}
+    if(line.length && own(b.get(key(cx,cy)))===p) res.push(...line);
+  }
+  return res;
+}
+// 値：0=空き, 1/2=通常の石, 11/12=固定石（行き止まりマスに置かれた石。返らない）
+function own(v){return v?v%10:0}
+function isFixed(v){return v>=10}
+function neighbors(b,k){const [x,y]=parse(k);let n=0;for(const [dx,dy] of ORTHO)if(b.has(key(x+dx,y+dy)))n++;return n;}
+function isDeadEnd(b,k){return neighbors(b,k)===1}
+function place(b,k,p){const f=flipsFor(b,k,p);b.set(k,isDeadEnd(b,k)?10+p:p);for(const q of f)b.set(q,p);return f;}
+function empties(b){const r=[];for(const [k,v] of b)if(v===0)r.push(k);return r;}
+function count(b,p){let n=0;for(const v of b.values())if(own(v)===p)n++;return n;}
+function countFixed(b,p){let n=0;for(const v of b.values())if(v===10+p)n++;return n;}
+function bbox(b,extra){
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+  const keys=[...b.keys()].concat(extra||[]);
+  for(const k of keys){const [x,y]=parse(k);x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}
+  return {x0,x1,y0,y1};
+}
+function expandCandidates(b){
+  if(b.size>=MAXCELLS) return [];
+  const set=new Set();
+  for(const k of b.keys()){
+    const [x,y]=parse(k);
+    for(const [dx,dy] of ORTHO){
+      const nk=key(x+dx,y+dy);
+      if(!b.has(nk)) set.add(nk);
+    }
+  }
+  return [...set];
+}
+function gameOver(b){return empties(b).length===0 && expandCandidates(b).length===0}
+
+/* ---------- CPU ---------- */
+function bestFlip(b,p){let m=0;for(const e of empties(b))m=Math.max(m,flipsFor(b,e,p).length);return m;}
+function evalBoard(b,p){return count(b,p)-count(b,3-p)+(level>=2?0.6*(countFixed(b,p)-countFixed(b,3-p)):0)}
+function cpuChoose(b,p){
+  const opp=3-p;
+  let best=null, bs=-1e9;
+  for(const c of empties(b)){
+    const b1=clone(b); const f=place(b1,c,p);
+    if(level===1){
+      const s=f.length+Math.random()*2.5;
+      if(s>bs){bs=s;const ex=expandCandidates(b1);best={c,e:ex.length?ex[Math.floor(Math.random()*ex.length)]:null};}
+      continue;
+    }
+    const exps=expandCandidates(b1); const list=exps.length?exps:[null];
+    for(const e of list){
+      const b2=clone(b1); if(e) b2.set(e,0);
+      const em=empties(b2);
+      let worst=1e9;
+      if(!em.length) worst=evalBoard(b2,p);
+      for(const oc of em){
+        const b3=clone(b2); place(b3,oc,opp);
+        let v=evalBoard(b3,p);
+        if(level===3){
+          v+=0.6*bestFlip(b3,p) - 0.25*bestFlip(b3,opp);
+        }else{
+          v+=0.4*bestFlip(b3,p);
+        }
+        worst=Math.min(worst,v);
+      }
+      const s=worst+Math.random()*0.2;
+      if(s>bs){bs=s;best={c,e};}
+    }
+  }
+  return best;
+}
+
+/* ---------- 進行 ---------- */
+function start(){
+  board=new Map([[key(0,0),0],[key(1,0),0],[key(0,1),0],[key(1,1),0]]);
+  firstPlayer=+$('first').value; level=+$('level').value;
+  turn=firstPlayer; phase='place'; busy=false; moveNo=0;
+  lastMarks=[]; animFlip=new Set(); animPlace=null; animNew=null; hoverKey=null;
+  $('log').innerHTML=''; $('overlay').classList.remove('show');
+  $('capTxt').textContent=MAXCELLS;
+  render();
+  if(turn===2) cpuTurn();
+}
+function log(html){const d=document.createElement('div');d.innerHTML=html;$('log').prepend(d);}
+function coordName(k){const [x,y]=parse(k);return `(${x},${y})`;}
+
+function humanPlace(k){
+  if(busy||turn!==1||phase!=='place'||board.get(k)!==0) return;
+  const f=place(board,k,1); moveNo++;
+  animPlace=k; animFlip=new Set(f); animNew=null; lastMarks=[k]; hoverKey=null;
+  log(`<b>あなた</b>：${coordName(k)}に置く${isFixed(board.get(k))?'【固定】':''}${f.length?`（${f.length}個返す）`:''}`);
+  if(expandCandidates(board).length){phase='expand';render();}
+  else endTurn();
+}
+function humanExpand(k){
+  if(busy||turn!==1||phase!=='expand') return;
+  board.set(k,0); animNew=k; animFlip=new Set(); animPlace=null; lastMarks.push(k);
+  log(`<b>あなた</b>：${coordName(k)}にマスを足す`);
+  endTurn();
+}
+function endTurn(){
+  if(gameOver(board)){render();finish();return;}
+  turn=3-turn; phase='place'; render();
+  if(turn===2) cpuTurn();
+}
+function cpuTurn(){
+  busy=true; render();
+  setTimeout(()=>{
+    const mv=cpuChoose(board,2);
+    const f=place(board,mv.c,2); moveNo++;
+    animPlace=mv.c; animFlip=new Set(f); animNew=null; lastMarks=[mv.c];
+    log(`<b>CPU</b>：${coordName(mv.c)}に置く${isFixed(board.get(mv.c))?'【固定】':''}${f.length?`（${f.length}個返す）`:''}`);
+    phase='expand'; render();
+    setTimeout(()=>{
+      if(mv.e){
+        board.set(mv.e,0); animNew=mv.e; animFlip=new Set(); animPlace=null; lastMarks.push(mv.e);
+        log(`<b>CPU</b>：${coordName(mv.e)}にマスを足す`);
+      }
+      busy=false; endTurn();
+    }, mv.e?650:50);
+  }, 650);
+}
+function finish(){
+  const a=count(board,1), c=count(board,2);
+  $('resTitle').textContent = a>c?'あなたの勝ち！':a<c?'CPUの勝ち':'引き分け';
+  $('resText').textContent = `あなた ${a} － ${c} CPU`;
+  setTimeout(()=>$('overlay').classList.add('show'),500);
+}
+
+/* ---------- 描画 ---------- */
+function render(){
+  const ghosts = (phase==='expand' && turn===1 && !busy) ? expandCandidates(board) : [];
+  const bb=bbox(board,ghosts);
+  const w=bb.x1-bb.x0+1, h=bb.y1-bb.y0+1;
+  const box=$('board').parentElement.getBoundingClientRect();
+  const mobile=window.innerWidth<=760;
+  const availW=Math.min(box.width||560, 640);
+  const availH=mobile?Math.max(260,Math.min(560,window.innerHeight*0.62)):560;
+  const size=Math.max(22,Math.min(72,Math.floor((availW-4*(w-1))/w),Math.floor((availH-4*(h-1))/h)));
+  const el=$('board');
+  el.style.gridTemplateColumns=`repeat(${w},${size}px)`;
+  el.style.gridTemplateRows=`repeat(${h},${size}px)`;
+  el.innerHTML='';
+  const ghostSet=new Set(ghosts);
+  for(let y=bb.y0;y<=bb.y1;y++)for(let x=bb.x0;x<=bb.x1;x++){
+    const k=key(x,y), d=document.createElement('div'); d.className='cell'; d.dataset.k=k;
+    if(board.has(k)){
+      d.classList.add('tile');
+      const v=board.get(k);
+      if(k===animNew) d.classList.add('newtile');
+      if(lastMarks.includes(k)) d.classList.add('last');
+      if(v){
+        const s=document.createElement('div'); s.className='stone p'+own(v)+(isFixed(v)?' fixed':'');
+        if(k===animPlace) s.classList.add('placed');
+        if(animFlip.has(k)) s.classList.add('flipped');
+        d.appendChild(s);
+      }else{
+        if(isDeadEnd(board,k)) d.classList.add('deadend');
+        if(phase==='place'&&turn===1&&!busy) d.classList.add('can');
+      }
+    }else if(ghostSet.has(k)){
+      d.classList.add('ghost');
+    }
+    el.appendChild(d);
+  }
+  $('n1').textContent=count(board,1); $('n2').textContent=count(board,2);
+  $('s1').classList.toggle('active',turn===1); $('s2').classList.toggle('active',turn===2);
+  let m;
+  if(turn===1) m = phase==='place' ? 'あなたの番：石を置くマスを選んでください' : 'あなたの番：マスを足す場所（点線）を選んでください';
+  else m = 'CPUが考えています…';
+  $('msg').textContent=m;
+  const em=empties(board).length;
+  $('phase').textContent = board.size<MAXCELLS ? `拡大フェーズ　空きマス ${em}` : `埋めるフェーズ　残り ${em} マス`;
+  $('sizeTxt').textContent=`${board.size} / ${MAXCELLS} マス（今の広がり ${bbox(board).x1-bbox(board).x0+1}×${bbox(board).y1-bbox(board).y0+1}）`;
+  $('meter').style.width=(board.size/MAXCELLS*100)+'%';
+}
+function softRender(){const a=animPlace,f=animFlip,n=animNew;animPlace=null;animFlip=new Set();animNew=null;render();animPlace=a;animFlip=f;animNew=n;}
+
+/* ---------- 入力 ---------- */
+function clearPreview(){
+  document.querySelectorAll('#board .willflip').forEach(e=>e.classList.remove('willflip'));
+  document.querySelectorAll('#board .stone.preview').forEach(e=>e.remove());
+  hoverKey=null;
+}
+function showPreview(cell){
+  clearPreview();
+  const k=cell.dataset.k; hoverKey=k;
+  const s=document.createElement('div'); s.className='stone p1 preview'; cell.appendChild(s);
+  for(const q of flipsFor(board,k,1)){
+    const c=document.querySelector(`#board .cell[data-k="${q}"]`); if(c) c.classList.add('willflip');
+  }
+}
+$('board').addEventListener('click',e=>{
+  const cell=e.target.closest('.cell'); if(!cell) return;
+  const k=cell.dataset.k;
+  if(cell.classList.contains('can')) humanPlace(k);
+  else if(cell.classList.contains('ghost')) humanExpand(k);
+});
+// マウスのときだけホバーで「返る石」を予告（タッチ端末では出さない）
+$('board').addEventListener('pointerover',e=>{
+  if(e.pointerType!=='mouse') return;
+  const cell=e.target.closest('.cell');
+  if(cell && cell.classList.contains('can')){ if(hoverKey!==cell.dataset.k) showPreview(cell); }
+  else if(hoverKey) clearPreview();
+});
+$('board').addEventListener('mouseleave',clearPreview);
+
+$('restart').onclick=start; $('again').onclick=start;
+window.addEventListener('resize',()=>softRender());
+start();
+
+/* ---------- オフライン対応（PWA） ---------- */
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
