@@ -1,0 +1,1 @@
+{"artifact_slug":"aceadd04-9ab5-448d-ae9d-712e2bfbfc92","build":["--name","広がる盤","--color","#f3ecdf","--orientation","portrait"],"note":"初版は手作業でモバイル調整済み。更新時は tools/build_pwa.py で作り直し、icon-512.png を --icon に渡す"}
